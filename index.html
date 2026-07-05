@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>متجري الرقمي</title>
+    <style>
+        :root { --primary-color: #25D366; --dark-color: #1a1a1a; --light-bg: #f5f6f8; --card-bg: #ffffff; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--light-bg); padding-bottom: 100px; }
+        header { background-color: var(--dark-color); color: white; text-align: center; padding: 20px; border-bottom: 4px solid var(--primary-color); }
+        
+        .categories-container { background: white; padding: 15px; display: flex; gap: 10px; overflow-x: auto; position: sticky; top: 0; z-index: 1000; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .category-btn { background: #f1f5f9; border: none; padding: 8px 16px; border-radius: 20px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+        .category-btn.active { background: var(--dark-color); color: white; }
+        
+        .products-container { max-width: 1200px; margin: 20px auto; padding: 0 15px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+        .product-card { background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        
+        .slider-container { position: relative; width: 100%; height: 300px; overflow: hidden; }
+        .slider-wrapper { display: flex; width: 100%; height: 100%; transition: transform 0.3s; }
+        .slider-slide { min-width: 100%; height: 100%; }
+        .slider-image { width: 100%; height: 100%; object-fit: cover; }
+        .nav-btn { position: absolute; top: 50%; background: rgba(0,0,0,0.4); color: white; border: none; padding: 8px 12px; cursor: pointer; border-radius: 50%; z-index: 10; }
+        .prev { right: 5px; } .next { left: 5px; }
+
+        .info { padding: 15px; }
+        .price { color: var(--primary-color); font-weight: bold; font-size: 1.2rem; margin: 5px 0; }
+        .details-box { background: #f8f9fa; padding: 10px; border-radius: 8px; margin: 10px 0; font-size: 0.9rem; color: #555; border-right: 3px solid var(--primary-color); }
+        .btn-add { width: 100%; background: var(--dark-color); color: white; border: none; padding: 10px; margin-top: 10px; border-radius: 8px; cursor: pointer; }
+        .cart-bar { position: fixed; bottom: 0; width: 100%; background: var(--dark-color); color: white; padding: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .btn-checkout { background: var(--primary-color); padding: 10px 20px; border: none; border-radius: 8px; color: white; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <header><h1>متجري الرقمي</h1></header>
+
+    <div class="categories-container">
+        <button class="category-btn active" onclick="filter('all', this)">الكل</button>
+        <button class="category-btn" onclick="filter('phones', this)">جوالات</button>
+        <button class="category-btn" onclick="filter('cars', this)">سيارات</button>
+        <button class="category-btn" onclick="filter('electronics', this)">الكترونيات</button>
+        <button class="category-btn" onclick="filter('computers', this)">كمبيوترات ولابتوبات</button>
+        <button class="category-btn" onclick="filter('mens-clothing', this)">ملابس رجاليه</button>
+        <button class="category-btn" onclick="filter('womens-clothing', this)">ملابس نسائيه</button>
+        <button class="category-btn" onclick="filter('real-estate', this)">عقارات</button>
+    </div>
+
+    <main class="products-container" id="grid"></main>
+
+    <div class="cart-bar">
+        <span>العناصر: <span id="count">0</span> | الإجمالي: <span id="total">0</span></span>
+        <button class="btn-checkout" onclick="sendOrder()">أرسل الطلب</button>
+    </div>
+
+    <script>
+        const products = [
+            { 
+                id: 1, category: "womens-clothing", title: "فستان قطيفة ميدي أنيق", price: 4500, 
+                // تم تعديل التفاصيل هنا
+                details: "الألوان: أبيض، أسود. ميدي. الوزن المناسب: 45-75 كجم.",
+                images: [
+                    "https://i.postimg.cc/ncLTHFVT/IMG-20260702-WA0037.jpg", 
+                    "https://i.postimg.cc/QxMSX8N0/IMG-20260702-WA0036.jpg", 
+                    "https://i.postimg.cc/FsnpzM1Z/IMG-20260702-WA0035.jpg", 
+                    "https://i.postimg.cc/SNtdRBjZ/IMG-20260702-WA0034.jpg"
+                ]
+            }
+        ];
+
+        let cart = {}, currentCat = 'all', slideIndex = {};
+
+        function render() {
+            const grid = document.getElementById('grid');
+            const data = currentCat === 'all' ? products : products.filter(p => p.category === currentCat);
+            grid.innerHTML = data.length ? data.map(p => {
+                slideIndex[p.id] = 0;
+                return `
+                    <div class="product-card">
+                        <div class="slider-container">
+                            <div class="slider-wrapper" id="wrap-${p.id}">
+                                ${p.images.map(img => `<div class="slider-slide"><img src="${img}" class="slider-image"></div>`).join('')}
+                            </div>
+                            <button class="nav-btn prev" onclick="move(${p.id}, -1)">❯</button>
+                            <button class="nav-btn next" onclick="move(${p.id}, 1)">❮</button>
+                        </div>
+                        <div class="info">
+                            <h3>${p.title}</h3>
+                            <p class="price">${p.price} ريال</p>
+                            <div class="details-box"><p>${p.details}</p></div>
+                            <button class="btn-add" onclick="add(${p.id})">إضافة للسلة</button>
+                        </div>
+                    </div>
+                `;
+            }).join('') : '<p style="text-align:center; padding:20px;">لا توجد منتجات حالياً.</p>';
+        }
+
+        function move(id, dir) {
+            const p = products.find(x => x.id === id);
+            slideIndex[id] = (slideIndex[id] - dir + p.images.length) % p.images.length;
+            document.getElementById(`wrap-${id}`).style.transform = `translateX(${slideIndex[id] * 100}%)`;
+        }
+
+        function filter(cat, btn) {
+            currentCat = cat;
+            document.querySelectorAll('.category-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            render();
+        }
+
+        function add(id) { cart[id] = (cart[id] || 0) + 1; updateUI(); }
+        function updateUI() {
+            let c = 0, t = 0;
+            for(let id in cart) { const p = products.find(x => x.id == id); c += cart[id]; t += p.price * cart[id]; }
+            document.getElementById('count').innerText = c;
+            document.getElementById('total').innerText = t;
+        }
+
+        function sendOrder() {
+            if(Object.keys(cart).length === 0) return alert("السلة فارغة!");
+            let msg = "طلب جديد:\n";
+            for(let id in cart) msg += `- ${products.find(x => x.id==id).title} (x${cart[id]})\n`;
+            window.open(`https://wa.me/967782313184?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        render();
+    </script>
+</body>
+</html>
+
